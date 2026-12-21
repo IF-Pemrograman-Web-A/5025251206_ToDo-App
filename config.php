@@ -5,11 +5,33 @@ if (session_status() === PHP_SESSION_NONE && !defined('IS_API')) {
     @session_start();
 }
 
-// Konfigurasi Database
-define('DB_HOST', 'localhost');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-define('DB_NAME', 'todo_db');
+// Helper: Load variabel dari file .env
+function load_env($path) {
+    if (!file_exists($path)) {
+        return;
+    }
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    foreach ($lines as $line) {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
+            continue;
+        }
+        [$key, $value] = explode('=', $line, 2);
+        $key = trim($key);
+        $value = trim($value, " \t\n\r\0\x0B\"'");
+        if (!array_key_exists($key, $_ENV)) {
+            $_ENV[$key] = $value;
+        }
+    }
+}
+
+load_env(__DIR__ . DIRECTORY_SEPARATOR . '.env');
+
+// Konfigurasi Database (membaca dari .env dengan fallback lokal)
+define('DB_HOST', $_ENV['DB_HOST'] ?? 'localhost');
+define('DB_USER', $_ENV['DB_USER'] ?? 'root');
+define('DB_PASS', $_ENV['DB_PASS'] ?? '');
+define('DB_NAME', $_ENV['DB_NAME'] ?? 'todo_db');
 
 // Konfigurasi File Handling
 define('UPLOAD_DIR', __DIR__ . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR);
@@ -25,7 +47,7 @@ if (!is_dir(UPLOAD_DIR)) {
 // Inisialisasi Koneksi PDO
 $pdo = null;
 try {
-    // Coba koneksi langsung ke database todo_db
+    // Coba koneksi langsung ke database
     $dsn = "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4";
     $options = [
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
@@ -57,7 +79,7 @@ try {
         if (defined('IS_API')) {
             throw $ex;
         }
-        die("Koneksi Database Gagal: " . htmlspecialchars($ex->getMessage()) . "<br><small>Pastikan MySQL di XAMPP Control Panel sudah dinyalakan.</small>");
+        die("Koneksi Database Gagal: " . htmlspecialchars($ex->getMessage()) . "<br><small>Periksa konfigurasi .env dan pastikan server MySQL aktif.</small>");
     }
 }
 
